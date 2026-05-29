@@ -10,7 +10,7 @@ from pydantic import BaseModel
 load_dotenv()
 
 from backend.workflow.graph import moderation_graph
-from backend.services.vector_store import add_case, search_similar, get_count, seed_from_file
+from backend.services.vector_store import add_case, search_similar, get_count, get_all_cases, seed_from_file
 
 
 def _seed_if_needed():
@@ -66,6 +66,7 @@ def moderate(req: ModerateRequest):
         "retrieved_cases": [],
         "llm_result": {},
         "workflow_trace": [],
+        "token_usage": {},
         "error": "",
     }
     return moderation_graph.invoke(initial_state)
@@ -80,3 +81,8 @@ def add_violation_case(req: AddCaseRequest):
 @app.get("/cases/search")
 def search_cases(q: str, n: int = 3):
     return {"results": search_similar(q, n_results=n)}
+
+
+@app.get("/cases")
+def list_cases():
+    return {"cases": get_all_cases()}

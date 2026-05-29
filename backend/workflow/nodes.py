@@ -16,6 +16,7 @@ class ModerationState(TypedDict):
     retrieved_cases: list
     llm_result: dict
     workflow_trace: list
+    token_usage: dict        # prompt_tokens / completion_tokens / total_tokens
     error: str
 
 
@@ -65,12 +66,13 @@ def llm_judge(state: ModerationState) -> ModerationState:
         content_type=state["content_type"],
         retrieved_cases=state["retrieved_cases"],
     )
-    raw = chat_complete(messages)
+    llm_response = chat_complete(messages)
+    raw = llm_response["content"]
+    token_usage = llm_response["token_usage"]
 
     try:
         result = json.loads(raw)
     except json.JSONDecodeError:
-        # LLM 有时会在 JSON 外包裹文字，尝试提取
         match = re.search(r"\{.*\}", raw, re.DOTALL)
         if match:
             try:
@@ -84,9 +86,15 @@ def llm_judge(state: ModerationState) -> ModerationState:
         "node": "llm_judge",
         "status": "done",
         "duration_ms": round((time.time() - start) * 1000),
-        "detail": f"判断: {result.get('verdict')}（置信度: {result.get('confidence')}）",
+        "detail": (
+            f"判断: {result.get('verdict')}（置信度: {result.get('confidence')}）  \n"
+            f"🪙 Token: prompt={token_usage['prompt_tokens']} / "
+            f"completion={token_usage['completion_tokens']} / "
+            f"total={token_usage['total_tokens']}"
+        ),
+        "token_usage": token_usage,
     }
-    return {**state, "llm_result": result, "workflow_trace": state["workflow_trace"] + [trace]}
+    return {**state, "llm_result": result, "token_usage": token_usage, "workflow_trace": state["workflow_trace"] + [trace]}
 
 
 def format_output(state: ModerationState) -> ModerationState:

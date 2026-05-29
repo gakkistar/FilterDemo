@@ -82,6 +82,24 @@ def search_similar(text: str, n_results: int = 3, collection=None) -> list[dict]
     return cases
 
 
+def get_all_cases(collection=None) -> list[dict]:
+    """返回向量库中所有样本（text / type / category）。"""
+    if collection is None:
+        collection = get_default_collection()
+    count = collection.count()
+    if count == 0:
+        return []
+    results = collection.get(include=["documents", "metadatas"])
+    cases = []
+    for doc, meta in zip(results["documents"], results["metadatas"]):
+        cases.append({
+            "text": doc,
+            "type": meta.get("type"),
+            "category": meta.get("category"),
+        })
+    return cases
+
+
 def get_count(collection=None) -> int:
     """返回当前向量库中的样本数量。"""
     if collection is None:

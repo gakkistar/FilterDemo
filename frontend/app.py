@@ -12,7 +12,7 @@ st.set_page_config(
 )
 
 st.title("🛡️ 今日头条内容安全审核 Demo")
-st.caption("RAG + LangGraph Workflow | 字节跳动安全质量岗位演示")
+st.caption("RAG + LangGraph Workflow")
 
 # ── 侧边栏：样本管理 + 系统状态 ──────────────────────────────────
 with st.sidebar:
@@ -49,6 +49,10 @@ with st.sidebar:
         st.info(f"**样本数**: {health.get('sample_count', 0)} 条")
     except Exception:
         st.warning("⚠️ 后端未连接，请运行：\n```\nuvicorn backend.main:app --reload\n```")
+
+    st.divider()
+    if st.button("📖 查看样本库", use_container_width=True):
+        st.session_state["show_cases"] = not st.session_state.get("show_cases", False)
 
 # ── 主区域 ────────────────────────────────────────────────────────
 col_input, col_trace = st.columns([1, 1])
@@ -149,5 +153,43 @@ if "result" in st.session_state:
             st.progress(confidence, text=f"置信度: {confidence:.0%}")
             st.info(f"💡 **判断理由**: {reason}")
 
+            token_usage = result.get("token_usage", {})
+            if token_usage:
+                st.caption(
+                    f"🪙 Token 消耗 — "
+                    f"Prompt: **{token_usage.get('prompt_tokens', 0)}** / "
+                    f"Completion: **{token_usage.get('completion_tokens', 0)}** / "
+                    f"Total: **{token_usage.get('total_tokens', 0)}**"
+                )
+
             with st.expander("查看完整 JSON 响应"):
                 st.json(result)
+
+# ── 样本库查看 ────────────────────────────────────────────────────
+if st.session_state.get("show_cases", False):
+    st.divider()
+    st.subheader("📖 违规样本库")
+    try:
+        resp = requests.get(f"{API_BASE}/cases", timeout=5)
+        if resp.ok:
+            cases = resp.json().get("cases", [])
+            if cases:
+                # 按类别分组展示
+                from collections import defaultdict
+                grouped = defaultdict(list)
+                for c in cases:
+                    grouped[c["category"]].append(c)
+
+                for category, items in sorted(grouped.items()):
+                    with st.expander(f"**{category}** — {len(items)} 条", expanded=True):
+                        rows = []
+                        for item in items:
+                            type_label = "💬 发言" if item["type"] == "comment" else "👤 昵称"
+                            rows.append({"类型": type_label, "内容": item["text"]})
+                        st.table(rows)
+            else:
+                st.info("样本库为空")
+        else:
+            st.error(f"获取失败: {resp.text}")
+    except requests.exceptions.ConnectionError:
+        st.error("⚠️ 无法连接后端")

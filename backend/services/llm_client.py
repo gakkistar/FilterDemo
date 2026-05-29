@@ -28,9 +28,17 @@ def _call_openai_compatible(messages: list[dict], temperature: float = 0.0) -> s
         messages=messages,
         temperature=temperature,
     )
-    return response.choices[0].message.content
+    usage = response.usage
+    return {
+        "content": response.choices[0].message.content,
+        "token_usage": {
+            "prompt_tokens": usage.prompt_tokens if usage else 0,
+            "completion_tokens": usage.completion_tokens if usage else 0,
+            "total_tokens": usage.total_tokens if usage else 0,
+        },
+    }
 
 
-def chat_complete(messages: list[dict], temperature: float = 0.0) -> str:
-    """对外暴露的统一接口，调用当前配置的 LLM。"""
+def chat_complete(messages: list[dict], temperature: float = 0.0) -> dict:
+    """对外暴露的统一接口，返回 {content, token_usage}。"""
     return _call_openai_compatible(messages, temperature)
