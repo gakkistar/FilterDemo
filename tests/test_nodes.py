@@ -90,3 +90,27 @@ def test_format_output_adds_trace():
     state = _make_state(workflow_trace=[{"node": "preprocess", "status": "done", "duration_ms": 1, "detail": "ok"}])
     result = format_output(state)
     assert result["workflow_trace"][-1]["node"] == "format_output"
+
+
+def test_moderation_graph_end_to_end():
+    """集成测试：完整走一遍 graph，全部 mock 外部依赖。"""
+    from backend.workflow.graph import moderation_graph
+
+    mock_cases = [{"text": "加微信领红包", "category": "诈骗引流", "similarity": 0.9, "type": "comment"}]
+    mock_llm = '{"verdict":"违规","reason":"含引流内容","confidence":0.95,"category":"诈骗引流"}'
+
+    with patch("backend.workflow.nodes.search_similar", return_value=mock_cases), \
+         patch("backend.workflow.nodes.chat_complete", return_value=mock_llm):
+        result = moderation_graph.invoke({
+            "input_text": "加我威信领红包",
+            "content_type": "comment",
+            "cleaned_text": "",
+            "retrieved_cases": [],
+            "llm_result": {},
+            "workflow_trace": [],
+            "error": "",
+        })
+
+    assert result["llm_result"]["verdict"] == "违规"
+    assert len(result["workflow_trace"]) == 4
+    assert result["workflow_trace"][-1]["node"] == "format_output"
