@@ -66,8 +66,8 @@ DEEPSEEK_MODEL=deepseek-chat
 # Azure OpenAI
 AZURE_OPENAI_API_KEY=your_key
 AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
-AZURE_OPENAI_DEPLOYMENT=gpt-4o-mini
-AZURE_OPENAI_API_VERSION=2024-02-01
+AZURE_OPENAI_DEPLOYMENT=gpt-5.4-mini
+AZURE_OPENAI_API_VERSION=2025-04-01
 ```
 
 ### 3. 一键启动
